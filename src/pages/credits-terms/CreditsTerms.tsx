@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { BulletList, LegalPageLayout, Paragraph, Section, SectionTitle } from '../../components/LegalPage'
 import type { TOCEntry } from '../../components/LegalPage'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 const TABLE_OF_CONTENTS: TOCEntry[] = [
   { id: 'general-provisions', label: '1. General Provisions' },
@@ -15,8 +16,17 @@ const TABLE_OF_CONTENTS: TOCEntry[] = [
   { id: 'modifications', label: '10. Modifications to These Terms' }
 ]
 
+// Browser tab title while the page is open.
+const CREDITS_TERMS_TITLE = 'Credits Terms | Decentraland'
+
+const TabTitle = () => {
+  useDocumentTitle(CREDITS_TERMS_TITLE)
+  return null
+}
+
 const CreditsTerms = memo(() => (
   <LegalPageLayout title="Credits" activeSlug="/credits-terms" tableOfContents={TABLE_OF_CONTENTS}>
+    <TabTitle />
     <Paragraph>Terms and Conditions</Paragraph>
     <Paragraph>Last Updated: August 4, 2026</Paragraph>
     <Paragraph>Previous Update: June 18, 2026</Paragraph>
@@ -256,4 +266,4 @@ const CreditsTerms = memo(() => (
 
 CreditsTerms.displayName = 'CreditsTerms'
 
-export { CreditsTerms }
+export { CREDITS_TERMS_TITLE, CreditsTerms }
