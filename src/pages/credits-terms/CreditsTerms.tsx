@@ -1,6 +1,7 @@
-import { memo, useEffect } from 'react'
+import { memo } from 'react'
 import { BulletList, LegalPageLayout, Paragraph, Section, SectionTitle } from '../../components/LegalPage'
 import type { TOCEntry } from '../../components/LegalPage'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 const TABLE_OF_CONTENTS: TOCEntry[] = [
   { id: 'general-provisions', label: '1. General Provisions' },
@@ -19,13 +20,7 @@ const TABLE_OF_CONTENTS: TOCEntry[] = [
 const CREDITS_TERMS_TITLE = 'Credits Terms | Decentraland'
 
 const TabTitle = () => {
-  useEffect(() => {
-    const previous = document.title
-    document.title = CREDITS_TERMS_TITLE
-    return () => {
-      document.title = previous
-    }
-  }, [])
+  useDocumentTitle(CREDITS_TERMS_TITLE)
   return null
 }
 
