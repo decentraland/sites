@@ -1,1 +1,0 @@
-export { VideoGameJsonLd } from './VideoGameJsonLd'
