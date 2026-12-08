@@ -6,6 +6,8 @@ import { fetchExitPayload } from './bridgeProof'
 import type { ExitState } from './bridgeExit.types'
 
 const EXIT_ALREADY_PROCESSED = 'EXIT_ALREADY_PROCESSED'
+// Burn hashes now also come from the subgraph feed, and go into the proof API URL.
+const TX_HASH = /^0x[0-9a-f]{64}$/i
 
 // One Sentry report per burn: a young burn is re-probed every poll, and a repeat adds nothing.
 const reportedBurns = new Set<string>()
@@ -22,6 +24,7 @@ const revertReason = (error: unknown): string | undefined => {
  * The proof API keeps serving a payload after the exit, so it alone can't tell claimable from claimed.
  */
 async function getExitState(burnTxHash: string): Promise<ExitState> {
+  if (!TX_HASH.test(burnTxHash)) return 'unknown'
   let payload: `0x${string}` | null
   try {
     payload = await fetchExitPayload(burnTxHash)
@@ -39,6 +42,8 @@ async function getExitState(burnTxHash: string): Promise<ExitState> {
     })
     return 'claimable'
   } catch (error) {
+    // Matched on the message too: an RPC that returns the reason only as text yields no decoded revert.
+    if (error instanceof Error && error.message.includes(EXIT_ALREADY_PROCESSED)) return 'exited'
     const reason = revertReason(error)
     if (reason === undefined) return 'unknown'
     if (reason.includes(EXIT_ALREADY_PROCESSED)) return 'exited'

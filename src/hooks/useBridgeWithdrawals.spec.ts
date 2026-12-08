@@ -114,6 +114,38 @@ describe('useBridgeWithdrawals', () => {
     })
   })
 
+  describe('when the history adds burns while a probe run is in flight', () => {
+    it('should probe them as soon as that run ends, not on the next interval', async () => {
+      jest.useFakeTimers()
+      let finishFirst: (state: string) => void = () => undefined
+      mockGetExitState.mockImplementationOnce(() => new Promise(resolve => (finishFirst = resolve))).mockResolvedValue('claimable')
+
+      const { result, rerender } = renderHook(({ feed }) => useBridgeWithdrawals('0xUSER', feed), {
+        initialProps: { feed: [burn('0xlocal')] }
+      })
+      await act(() => jest.advanceTimersByTimeAsync(0))
+      rerender({ feed: [burn('0xlocal'), burn('0xelsewhere')] })
+      await act(async () => finishFirst('pending'))
+      await act(() => jest.advanceTimersByTimeAsync(0))
+
+      expect(statusOf(result.current, '0xelsewhere')).toBe('checkpoint')
+    })
+  })
+
+  describe('when the tab is hidden', () => {
+    it('should not re-probe on the interval', async () => {
+      jest.useFakeTimers()
+      const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+      const feed = [burn('0xyoung')]
+
+      renderHook(() => useBridgeWithdrawals('0xUSER', feed))
+      await act(() => jest.advanceTimersByTimeAsync(90_000))
+
+      expect(mockGetExitState).toHaveBeenCalledTimes(1)
+      hidden.mockRestore()
+    })
+  })
+
   describe('when a withdrawal resolves', () => {
     it('should stop probing it', async () => {
       jest.useFakeTimers()

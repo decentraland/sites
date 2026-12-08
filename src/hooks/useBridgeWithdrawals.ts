@@ -58,21 +58,31 @@ function useBridgeWithdrawals(address: string | undefined, transactions: WalletT
   useEffect(() => {
     let active = true
     let polling = false
+    // Set when burns arrive mid-run (typically the history landing after local rows started a run).
+    let rerun = false
     const settled = new Set<string>()
     // Old burns only re-probe after a definite "not checkpointed"; a transport blip retries next tick.
     const pendingOnce = new Set<string>()
 
     // NOTE: the proof API has no batch endpoint, so burns are probed one by one. Bounded by
     // MAX_PROBED_BURNS, and a burn leaves the set once it resolves (claimable or exited).
-    const probe = async () => {
-      if (polling || candidatesRef.current.length === 0) return
+    // `skip`: the burns the previous run already checked, so a rerun only covers the newcomers.
+    const probe = async (skip?: Set<string>) => {
+      if (polling) {
+        rerun = true
+        return
+      }
+      if (candidatesRef.current.length === 0) return
       polling = true
+      rerun = false
+      const checked = new Set<string>()
       try {
         const { getExitState } = await import('../components/account/Wallets/bridgeExit')
         for (const transaction of candidatesRef.current) {
           const hash = transaction.hash.toLowerCase()
           const isOld = Date.now() - transaction.timestamp > REPOLL_MAX_AGE_MS
-          if (settled.has(hash) || (isOld && pendingOnce.has(hash))) continue
+          if (skip?.has(hash) || settled.has(hash) || (isOld && pendingOnce.has(hash))) continue
+          checked.add(hash)
           const state = await getExitState(hash)
           if (!active) return
           if (state === 'pending') pendingOnce.add(hash)
@@ -87,11 +97,14 @@ function useBridgeWithdrawals(address: string | undefined, transactions: WalletT
       } finally {
         polling = false
       }
+      if (rerun && active) void probe(checked)
     }
 
     pollRef.current = () => void probe()
     void probe()
-    const intervalId = window.setInterval(() => void probe(), POLL_INTERVAL_MS)
+    const intervalId = window.setInterval(() => {
+      if (!document.hidden) void probe()
+    }, POLL_INTERVAL_MS)
     return () => {
       active = false
       pollRef.current = undefined
