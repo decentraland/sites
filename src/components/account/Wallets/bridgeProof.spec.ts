@@ -4,7 +4,7 @@ const mockGetEnv = jest.fn()
 jest.mock('@dcl/ui-env', () => ({ Env: { PRODUCTION: 'prod' } }))
 jest.mock('../../../config/env', () => ({ getCurrentEnv: () => mockEnv, getEnv: (key: string) => mockGetEnv(key) }))
 
-import { ERC20_TRANSFER_EVENT_SIG, fetchExitPayload, getProofApiNetwork, isWithdrawClaimable } from './bridgeProof'
+import { ERC20_TRANSFER_EVENT_SIG, fetchExitPayload, getProofApiNetwork } from './bridgeProof'
 
 let fetchMock: jest.Mock
 
@@ -62,23 +62,6 @@ describe('bridgeProof', () => {
       // exit would only revert on-chain. response.ok is checked before the body is read.
       fetchMock.mockResolvedValue({ ok: false, status: 502, json: async () => ({ result: '0xpayload' }) })
       await expect(fetchExitPayload('0xburn')).rejects.toThrow()
-    })
-  })
-
-  describe('isWithdrawClaimable', () => {
-    it('should be true once a payload can be generated', async () => {
-      fetchMock.mockResolvedValue({ ok: true, json: async () => ({ result: '0xpayload' }) })
-      await expect(isWithdrawClaimable('0xburn')).resolves.toBe(true)
-    })
-
-    it('should be false while the burn is not checkpointed yet', async () => {
-      fetchMock.mockResolvedValue({ ok: true, json: async () => ({ error: true }) })
-      await expect(isWithdrawClaimable('0xburn')).resolves.toBe(false)
-    })
-
-    it('should be false on a transport error', async () => {
-      fetchMock.mockRejectedValue(new Error('network'))
-      await expect(isWithdrawClaimable('0xburn')).resolves.toBe(false)
     })
   })
 })

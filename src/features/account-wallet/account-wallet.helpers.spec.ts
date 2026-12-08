@@ -199,4 +199,23 @@ describe('mergeManaTransferFeeds', () => {
     expect(merged).toHaveLength(1)
     expect(merged[0].status).toBe('checkpoint')
   })
+
+  describe('when a withdrawal was just claimed here', () => {
+    const claimed: WalletTransaction = { ...tx('0xburn', 5000), type: 'withdraw', network: 'polygon', claimHash: '0xexit' }
+
+    it('should keep showing it confirmed while the subgraph still has the burn in flight', () => {
+      const merged = mergeManaTransferFeeds([{ ...claimed, status: 'bridging', claimHash: undefined }], [claimed])
+      expect(merged).toEqual([claimed])
+    })
+
+    it('should give way to the subgraph once it indexes the exit', () => {
+      const indexed: WalletTransaction = { ...claimed, claimHash: undefined }
+      expect(mergeManaTransferFeeds([indexed], [claimed])).toEqual([indexed])
+    })
+  })
+
+  it('should not let a confirmed local send override an in-flight indexed row', () => {
+    const merged = mergeManaTransferFeeds([tx('0xa', 5000, 'bridging')], [tx('0xa', 5000, 'confirmed')])
+    expect(merged[0].status).toBe('bridging')
+  })
 })

@@ -8,7 +8,8 @@ import type { GetManaTransfersArgs, ManaSubgraphLog } from './account-wallet.typ
 // the MANA *history* shown here reflects mainnet, while balances/burns and the proof API run on the
 // testnets (sepolia/amoy). The two won't reconcile on testnet — a withdrawal burned on amoy never
 // appears in this feed; it's tracked only via the in-page optimistic feed (useWalletTransactions)
-// until claimed. The real history is validated on production.
+// until claimed. The real history is validated on production. For the same reason the withdrawal
+// exit probe (useBridgeWithdrawals) only probes locally tracked burns off production.
 //
 // `involved` is "<from>-<to>" in the mana-graph Log entity, so `involved_contains: <addr>` matches
 // both sent and received in a single query. 1000 is The Graph's per-query cap (see caveat in the

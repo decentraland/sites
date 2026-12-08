@@ -20,9 +20,9 @@ const WalletsPage = () => {
   const t = useFormatMessage()
   const { address } = useAuthIdentity()
   const { balances, isLoading, fetchBalances } = useManaBalances(address ?? undefined)
-  const { transactions } = useWalletHistory(address ?? undefined)
-  // Polls the proof API so in-flight withdrawals flip bridging→checkpoint (claimable) on their own.
-  useBridgeWithdrawals(address ?? undefined)
+  const { transactions: history } = useWalletHistory(address ?? undefined)
+  // Overlays chain truth on in-flight withdrawals: claimable ones get Claim, claimed ones settle.
+  const transactions = useBridgeWithdrawals(address ?? undefined, history)
   const [isReceiveOpen, setIsReceiveOpen] = useState(false)
   const [sendNetwork, setSendNetwork] = useState<WalletNetwork | null>(null)
   // Buy-with-fiat modal (MoonPay / Transak): directional per card — the active card's network selects

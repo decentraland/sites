@@ -24,8 +24,8 @@ const getProofApiBase = (): string => {
  * checkpointed yet (the caller should keep waiting — the API answers 200 with `{ error: true,
  * message: "...has not been checkpointed yet" }`). Throws only on transport / unexpected errors.
  *
- * This is the single source of truth for "is the withdrawal claimable?": readiness polling and the
- * claim itself both go through it, so the claim button never appears before the exit actually works.
+ * Readiness probing (bridgeExit.ts) and the claim itself both go through it, so the claim button never
+ * appears before the exit payload exists.
  */
 async function fetchExitPayload(burnTxHash: string): Promise<`0x${string}` | null> {
   const url = `${getProofApiBase()}/api/v1/${getProofApiNetwork()}/exit-payload/${burnTxHash}?eventSignature=${ERC20_TRANSFER_EVENT_SIG}&tokenIndex=0`
@@ -43,16 +43,4 @@ async function fetchExitPayload(burnTxHash: string): Promise<`0x${string}` | nul
   return null
 }
 
-/**
- * Whether a withdrawal's L2 burn is checkpointed and its exit is claimable now. Network/transport
- * errors resolve to `false` so the caller just retries on the next poll.
- */
-async function isWithdrawClaimable(burnTxHash: string): Promise<boolean> {
-  try {
-    return (await fetchExitPayload(burnTxHash)) !== null
-  } catch {
-    return false
-  }
-}
-
-export { ERC20_TRANSFER_EVENT_SIG, fetchExitPayload, getProofApiNetwork, isWithdrawClaimable }
+export { ERC20_TRANSFER_EVENT_SIG, fetchExitPayload, getProofApiNetwork }
