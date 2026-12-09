@@ -4,6 +4,7 @@
   },
   "page": {
     "download": {
+      "platform_availability": "在 Windows、Mac、iOS、Android 和 Epic Games Store 上免费畅玩。无需 VR 头显。",
       "title": "下载 Decentraland",
       "description": "下载 Decentraland 来一起玩",
       "download_onboarding_title": "下载 Decentraland\n来一起玩！",

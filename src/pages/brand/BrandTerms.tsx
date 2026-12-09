@@ -16,7 +16,7 @@ const TABLE_OF_CONTENTS: TOCEntry[] = [
 ]
 
 const BrandTerms = memo(() => (
-  <LegalPageLayout title="Terms of Use for Decentraland's Logo and Name" activeSlug="/brand" tableOfContents={TABLE_OF_CONTENTS}>
+  <LegalPageLayout title="Brand Guidelines" activeSlug="/brand" tableOfContents={TABLE_OF_CONTENTS}>
     <Paragraph>
       Decentraland is a decentralized virtual world governed by its users and as such strongly supports user generated content (UGC). People
       may use the Decentraland logo and name in their creations within Decentraland, but must follow the following terms.

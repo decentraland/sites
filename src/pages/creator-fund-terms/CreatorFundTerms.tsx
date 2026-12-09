@@ -1,6 +1,7 @@
-import { memo, useEffect } from 'react'
+import { memo } from 'react'
 import { BulletList, LegalPageLayout, Paragraph, Section, SectionTitle } from '../../components/LegalPage'
 import type { TOCEntry } from '../../components/LegalPage'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 // Text from the "Terms - V2" tab of the "Creator Fund — Program Terms (Beta Season)" legal doc
 // (Nov 19 2026). V2 changes Sections 3.2 (Excluded Persons) and 5.3 (Excluded activity).
@@ -25,13 +26,7 @@ const TABLE_OF_CONTENTS: TOCEntry[] = [
 const CREATOR_FUND_TERMS_TITLE = 'Creator Fund - Terms'
 
 const TabTitle = () => {
-  useEffect(() => {
-    const previous = document.title
-    document.title = CREATOR_FUND_TERMS_TITLE
-    return () => {
-      document.title = previous
-    }
-  }, [])
+  useDocumentTitle(CREATOR_FUND_TERMS_TITLE)
   return null
 }
 
