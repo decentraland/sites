@@ -169,8 +169,14 @@ const IN_PROGRESS_STATUSES: ReadonlySet<WalletTransactionStatus> = new Set(['pen
  * in-progress row overrides the indexed one while the subgraph also still considers it in-flight: a
  * withdrawal is indexed as `bridging` (the L2 burn) and the subgraph never learns about the checkpoint,
  * so the local row keeps the richer checkpoint/claim state until the exit settles. Once history marks a
- * tx terminal (confirmed/failed), history wins — the optimistic local copy is stale. Newest first.
+ * tx terminal (confirmed/failed), history wins — the optimistic local copy is stale. One exception: a
+ * withdrawal claimed here (local confirmed with a `claimHash`) beats the indexed `bridging` burn until
+ * the Ethereum subgraph indexes the exit, so the row doesn't fall back to "Bridging" right after the
+ * claim. Newest first.
  */
+const isClaimedHere = (transaction: WalletTransaction): boolean =>
+  transaction.type === 'withdraw' && transaction.status === 'confirmed' && Boolean(transaction.claimHash)
+
 function mergeManaTransferFeeds(history: WalletTransaction[], local: WalletTransaction[]): WalletTransaction[] {
   const historyByHash = new Map(history.map(transaction => [transaction.hash.toLowerCase(), transaction]))
   const merged: WalletTransaction[] = []
@@ -181,7 +187,7 @@ function mergeManaTransferFeeds(history: WalletTransaction[], local: WalletTrans
     const indexed = historyByHash.get(key)
     if (!indexed) {
       merged.push(transaction)
-    } else if (IN_PROGRESS_STATUSES.has(transaction.status) && IN_PROGRESS_STATUSES.has(indexed.status)) {
+    } else if (IN_PROGRESS_STATUSES.has(indexed.status) && (IN_PROGRESS_STATUSES.has(transaction.status) || isClaimedHere(transaction))) {
       merged.push(transaction)
       overriddenHashes.add(key)
     }

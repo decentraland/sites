@@ -94,4 +94,4 @@ async function fetchManaBalancesFromChain(address: string): Promise<ManaBalances
   }
 }
 
-export { fetchManaBalancesFromChain }
+export { fetchManaBalancesFromChain, getClients }

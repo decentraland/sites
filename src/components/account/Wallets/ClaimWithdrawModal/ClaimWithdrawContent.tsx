@@ -5,6 +5,7 @@ import { Button } from 'decentraland-ui2'
 import { useFormatMessage } from '../../../../hooks/adapters/useFormatMessage'
 import { useWalletTransactions } from '../../../../hooks/useWalletTransactions'
 import type { WalletTransaction } from '../../../../hooks/useWalletTransactions.types'
+import { captureHandledError } from '../../../../modules/captureHandledError'
 import { ROOT_CHAIN_MANAGER_ABI, getL1ChainId, getRootChainManagerAddress } from '../bridgeContract'
 import { fetchExitPayload } from '../bridgeProof'
 import { MagicSignerNotice } from '../MagicSignerNotice'
@@ -29,7 +30,7 @@ const ClaimWithdrawContent = ({ withdrawal, address: trackingAddress, onClose, o
   const { isConnected, connect, connectors } = useWallet()
   const magicSigner = useMagicSigner(trackingAddress, getL1ChainId())
   const { address, chainId } = useAccount()
-  const { updateTransaction } = useWalletTransactions(trackingAddress)
+  const { updateTransaction, upsertTransaction } = useWalletTransactions(trackingAddress)
   const { switchChain, isPending: isSwitching } = useSwitchChain()
   const { writeContractAsync } = useWriteContract()
   const l1ChainId = getL1ChainId()
@@ -51,8 +52,8 @@ const ClaimWithdrawContent = ({ withdrawal, address: trackingAddress, onClose, o
       setPhase('claiming')
       const payload = await fetchExitPayload(withdrawal.hash)
       if (!payload) {
-        // Not checkpointed yet — send the row back to "bridging" so the poller resumes and the claim
-        // button hides until the exit is actually generatable. Retrying now wouldn't help.
+        // Not checkpointed yet. Only reachable if the proof API regressed after the readiness probe saw a
+        // payload; a legacy locally stored `checkpoint` row goes back to "bridging", and retrying now won't help.
         updateTransaction(withdrawal.hash, { status: 'bridging' })
         setErrorKey('account.wallets.claim.not_ready')
         setPhase('idle')
@@ -65,7 +66,9 @@ const ClaimWithdrawContent = ({ withdrawal, address: trackingAddress, onClose, o
         args: [payload],
         chainId: l1ChainId
       })
-      updateTransaction(withdrawal.hash, { status: 'pending', claimHash: exitHash })
+      // Upsert, not update: a withdrawal burned elsewhere only exists in the subgraph feed, and must be
+      // tracked from here on so the row shows pending instead of offering Claim again while it mines.
+      upsertTransaction({ ...withdrawal, status: 'pending', claimHash: exitHash })
       const receipt = await publicClient.waitForTransactionReceipt({ hash: exitHash })
       if (receipt.status !== 'success') {
         updateTransaction(withdrawal.hash, { status: 'checkpoint' })
@@ -77,10 +80,12 @@ const ClaimWithdrawContent = ({ withdrawal, address: trackingAddress, onClose, o
     } catch (error) {
       // Rule 10: never surface the raw provider error — map to a stable message.
       const message = error instanceof Error ? error.message : ''
-      setErrorKey(/rejected|denied|UserRejected/i.test(message) ? 'account.wallets.claim.rejected' : 'account.wallets.claim.error')
+      const isRejection = /rejected|denied|UserRejected/i.test(message)
+      if (!isRejection) void captureHandledError(error, { tags: { feature: 'account-wallets', area: 'withdraw_claim' } })
+      setErrorKey(isRejection ? 'account.wallets.claim.rejected' : 'account.wallets.claim.error')
       setPhase('idle')
     }
-  }, [address, publicClient, withdrawal.hash, writeContractAsync, l1ChainId, updateTransaction, onSuccess])
+  }, [address, publicClient, withdrawal, writeContractAsync, l1ChainId, updateTransaction, upsertTransaction, onSuccess])
 
   if (phase === 'success') {
     return (

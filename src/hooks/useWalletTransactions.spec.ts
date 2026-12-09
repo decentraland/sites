@@ -136,4 +136,64 @@ describe('useWalletTransactions', () => {
 
     expect(result.current.transactions[0].claimHash).toBe('0xexit')
   })
+
+  describe('when upserting', () => {
+    // The store is a module singleton, so each case gets a wallet no other case wrote to.
+    let wallet = 0
+    const freshAddress = () => `0xUpsert${++wallet}`
+
+    it('should start tracking a transaction it does not hold yet', () => {
+      const address = freshAddress()
+      const { result } = renderHook(() => useWalletTransactions(address))
+      act(() => result.current.addTransaction(tx({ hash: '0xa' })))
+
+      act(() => result.current.upsertTransaction(tx({ hash: '0xnew', type: 'withdraw', claimHash: '0xexit' })))
+
+      expect(result.current.transactions.map(t => t.hash)).toEqual(['0xnew', '0xa'])
+    })
+
+    it('should update the tracked row in place, matching the hash case-insensitively', () => {
+      const address = freshAddress()
+      const { result } = renderHook(() => useWalletTransactions(address))
+      act(() => result.current.addTransaction(tx({ hash: '0xABC', status: 'checkpoint' })))
+      act(() => result.current.addTransaction(tx({ hash: '0xother' })))
+
+      act(() => result.current.upsertTransaction(tx({ hash: '0xabc', status: 'pending', claimHash: '0xexit' })))
+
+      expect(result.current.transactions.map(t => t.hash)).toEqual(['0xother', '0xabc'])
+      expect(result.current.transactions[1]).toMatchObject({ status: 'pending', claimHash: '0xexit' })
+    })
+
+    it('should leave the log untouched when the row already holds those values', () => {
+      const address = freshAddress()
+      const { result } = renderHook(() => useWalletTransactions(address))
+      act(() => result.current.addTransaction(tx({ hash: '0xsame' })))
+      const before = result.current.transactions
+
+      act(() => result.current.upsertTransaction(tx({ hash: '0xsame' })))
+
+      expect(result.current.transactions).toBe(before)
+    })
+
+    it('should not grow past the per-wallet cap', () => {
+      const address = freshAddress()
+      const { result } = renderHook(() => useWalletTransactions(address))
+      act(() => {
+        for (let index = 0; index < 50; index++) result.current.addTransaction(tx({ hash: `0x${index}` }))
+      })
+
+      act(() => result.current.upsertTransaction(tx({ hash: '0xnew' })))
+
+      expect(result.current.transactions).toHaveLength(50)
+      expect(result.current.transactions[0].hash).toBe('0xnew')
+    })
+
+    it('should be a no-op without an address', () => {
+      const { result } = renderHook(() => useWalletTransactions(undefined))
+
+      act(() => result.current.upsertTransaction(tx()))
+
+      expect(result.current.transactions).toEqual([])
+    })
+  })
 })

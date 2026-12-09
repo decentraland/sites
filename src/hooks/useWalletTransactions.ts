@@ -91,12 +91,33 @@ function useWalletTransactions(address: string | undefined) {
     [address]
   )
 
+  // Records an action the user starts on a row this browser may not track yet (a withdrawal burned on
+  // another device, claimed here), so its in-flight state survives until the subgraph settles it.
+  const upsertTransaction = useCallback(
+    (transaction: WalletTransaction) => {
+      if (!address) return
+      const current = getTransactions(address)
+      const key = transaction.hash.toLowerCase()
+      const target = current.find(existing => existing.hash.toLowerCase() === key)
+      if (!target) {
+        persist(address, [transaction, ...current].slice(0, MAX_TRANSACTIONS))
+        return
+      }
+      if (!changesTransaction(target, transaction)) return
+      persist(
+        address,
+        current.map(existing => (existing === target ? { ...existing, ...transaction } : existing))
+      )
+    },
+    [address]
+  )
+
   const updateTransactionStatus = useCallback(
     (hash: string, status: WalletTransactionStatus) => updateTransaction(hash, { status }),
     [updateTransaction]
   )
 
-  return { transactions, addTransaction, updateTransaction, updateTransactionStatus }
+  return { transactions, addTransaction, updateTransaction, updateTransactionStatus, upsertTransaction }
 }
 
 export { useWalletTransactions }

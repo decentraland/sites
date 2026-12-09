@@ -190,6 +190,7 @@ describe('WalletsPage', () => {
     mockBalances = { ethereum: 100595, polygon: 42 }
     mockIsLoading = false
     mockTransactions = [ethereumTx, polygonTx]
+    mockUseBridgeWithdrawals.mockImplementation((_address: unknown, transactions: unknown) => transactions)
   })
 
   afterEach(() => {
@@ -211,10 +212,18 @@ describe('WalletsPage', () => {
       expect(mockFetchBalances).toHaveBeenCalledWith()
     })
 
-    it('should poll bridge withdrawals for the connected address', () => {
+    it('should resolve bridge withdrawals over the history of the connected address', () => {
       render(<WalletsPage />)
 
-      expect(mockUseBridgeWithdrawals).toHaveBeenCalledWith('0x1234567890123456789012345678901234567890')
+      expect(mockUseBridgeWithdrawals).toHaveBeenCalledWith('0x1234567890123456789012345678901234567890', [ethereumTx, polygonTx])
+    })
+
+    it('should hand the cards the feed with withdrawal statuses resolved', () => {
+      mockUseBridgeWithdrawals.mockReturnValue([ethereumTx])
+      render(<WalletsPage />)
+
+      expect(screen.getByTestId('balance-card-ethereum')).toHaveAttribute('data-tx-count', '1')
+      expect(screen.getByTestId('balance-card-polygon')).toHaveAttribute('data-tx-count', '0')
     })
 
     it('should pass each network its balance and loading state', () => {
@@ -263,7 +272,7 @@ describe('WalletsPage', () => {
       render(<WalletsPage />)
 
       expect(mockFetchBalances).toHaveBeenCalled()
-      expect(mockUseBridgeWithdrawals).toHaveBeenCalledWith(undefined)
+      expect(mockUseBridgeWithdrawals).toHaveBeenCalledWith(undefined, expect.any(Array))
       expect(mockUseManaBalancesArgs).toHaveBeenCalledWith(undefined)
     })
   })

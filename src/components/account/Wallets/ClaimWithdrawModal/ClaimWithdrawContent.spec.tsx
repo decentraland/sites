@@ -9,6 +9,8 @@ const mockSwitchChain = jest.fn()
 const mockWriteContractAsync = jest.fn()
 const mockWaitForTransactionReceipt = jest.fn()
 const mockUpdateTransaction = jest.fn()
+const mockUpsertTransaction = jest.fn()
+const mockCaptureHandledError = jest.fn()
 const mockFetchExitPayload = jest.fn()
 
 let mockWalletReturn: { isConnected: boolean; connect: jest.Mock; connectors: Array<{ uid: string; name: string }> }
@@ -44,7 +46,11 @@ jest.mock('../../../../hooks/adapters/useFormatMessage', () => ({
 }))
 
 jest.mock('../../../../hooks/useWalletTransactions', () => ({
-  useWalletTransactions: () => ({ updateTransaction: mockUpdateTransaction })
+  useWalletTransactions: () => ({ updateTransaction: mockUpdateTransaction, upsertTransaction: mockUpsertTransaction })
+}))
+
+jest.mock('../../../../modules/captureHandledError', () => ({
+  captureHandledError: (...args: unknown[]) => mockCaptureHandledError(...args)
 }))
 
 jest.mock('decentraland-ui2', () => ({
@@ -125,8 +131,18 @@ describe('ClaimWithdrawContent', () => {
       await waitFor(() => expect(screen.getByText('account.wallets.claim.success')).toBeInTheDocument())
       expect(mockFetchExitPayload).toHaveBeenCalledWith('0xburn')
       expect(mockWriteContractAsync).toHaveBeenCalledWith(expect.objectContaining({ functionName: 'exit', args: ['0xpayload'] }))
-      expect(mockUpdateTransaction).toHaveBeenNthCalledWith(1, '0xburn', { status: 'pending', claimHash: '0xexithash' })
-      expect(mockUpdateTransaction).toHaveBeenNthCalledWith(2, '0xburn', { status: 'confirmed' })
+      expect(mockUpsertTransaction).toHaveBeenCalledWith({ ...withdrawal, status: 'pending', claimHash: '0xexithash' })
+      expect(mockUpdateTransaction).toHaveBeenLastCalledWith('0xburn', { status: 'confirmed' })
+    })
+
+    it('should start tracking a withdrawal this browser never recorded, so it shows pending while the exit mines', async () => {
+      const burnedElsewhere: WalletTransaction = { ...withdrawal, hash: '0xelsewhere', timestamp: 1 }
+      render(<ClaimWithdrawContent withdrawal={burnedElsewhere} address="0xUSER" onClose={jest.fn()} />)
+
+      fireEvent.click(screen.getByText('account.wallets.claim.submit'))
+
+      await waitFor(() => expect(screen.getByText('account.wallets.claim.success')).toBeInTheDocument())
+      expect(mockUpsertTransaction).toHaveBeenCalledWith({ ...burnedElsewhere, status: 'pending', claimHash: '0xexithash' })
     })
 
     it('should surface a rejection message without leaking the raw error', async () => {
@@ -136,6 +152,7 @@ describe('ClaimWithdrawContent', () => {
       fireEvent.click(screen.getByText('account.wallets.claim.submit'))
 
       await waitFor(() => expect(screen.getByText('account.wallets.claim.rejected')).toBeInTheDocument())
+      expect(mockCaptureHandledError).not.toHaveBeenCalled()
     })
 
     it('should roll the row back to checkpoint when the exit receipt reverts', async () => {
@@ -146,6 +163,9 @@ describe('ClaimWithdrawContent', () => {
 
       await waitFor(() => expect(screen.getByText('account.wallets.claim.error')).toBeInTheDocument())
       expect(mockUpdateTransaction).toHaveBeenLastCalledWith('0xburn', { status: 'checkpoint' })
+      expect(mockCaptureHandledError).toHaveBeenCalledWith(expect.any(Error), {
+        tags: { feature: 'account-wallets', area: 'withdraw_claim' }
+      })
       expect(screen.queryByText('account.wallets.claim.success')).not.toBeInTheDocument()
     })
 
