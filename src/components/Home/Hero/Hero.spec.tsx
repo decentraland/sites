@@ -112,6 +112,19 @@ describe('Hero', () => {
     })
   })
 
+  describe.each([true, false])('when the desktop layout is %s', isDesktop => {
+    beforeEach(() => {
+      mockUserAgent.mockReturnValue([false, { os: { name: isDesktop ? 'Windows' : 'iOS' }, mobile: !isDesktop }] as unknown as ReturnType<
+        typeof useAdvancedUserAgentData
+      >)
+    })
+
+    it('should render the platform availability text', () => {
+      render(<Hero isDesktop={isDesktop} />)
+      expect(screen.getByText('page.download.platform_availability')).toBeInTheDocument()
+    })
+  })
+
   describe('when rendering the desktop hero on a Windows user agent', () => {
     beforeEach(() => {
       mockUserAgent.mockReturnValue([false, { os: { name: 'Windows' }, mobile: false }] as unknown as ReturnType<

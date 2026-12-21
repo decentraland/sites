@@ -40,6 +40,10 @@ Reference docs for per-dapp file maps. **Not skills** — no auto-load. Read on 
 | `docs/domains/profile.md` | `src/features/profile/`, `components/profile/`, `pages/profile/`. Profile route group + modal surfaces.             |
 | `docs/domains/places.md`  | `src/features/discover/`, `components/places/`, `pages/places/`. Destinations feed + live presence + scene preview. |
 
+## Shared React hooks
+
+- `src/hooks/useDocumentTitle.ts` sets a page's browser tab title, updates it when the title changes, and restores the previous title on unmount. Used by both terms pages, Creator Fund and Report.
+
 ## Active hooks (auto-fire)
 
 Configured in `.claude/settings.json`.

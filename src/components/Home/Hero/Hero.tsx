@@ -34,10 +34,10 @@ import {
   HeroDownloadInfo,
   HeroPlatformIcon,
   HeroPlatformIcons,
+  HeroPlatformLabel,
   HeroPlatformSeparator,
   HeroTitle,
   MobileHeroContent,
-  MobileHeroSubtitle,
   MobileHeroTitle
 } from './Hero.styled'
 
@@ -63,6 +63,7 @@ let cachedDownloadCounts: string | null = null
 const Hero = memo(({ isDesktop }: { isDesktop: boolean }) => {
   const [, userAgentData] = useAdvancedUserAgentData()
   const l = useFormatMessage()
+  const platformAvailability = l('page.download.platform_availability')
   const trackDownloadClick = useDownloadClick()
   const { isDownloadModalOpen, closeDownloadModal, downloadModalProps, totalDownloads } = useHangOutAction()
   const downloadSuccessHref = useDownloadSuccessHref()
@@ -202,7 +203,6 @@ const Hero = memo(({ isDesktop }: { isDesktop: boolean }) => {
       {!isDesktop && isMobileAndroid && (
         <MobileHeroContent>
           <MobileHeroTitle>{l('page.home.hero.mobile_android_title')}</MobileHeroTitle>
-          <MobileHeroSubtitle>{l('page.home.hero.mobile_android_subtitle')}</MobileHeroSubtitle>
           <GooglePlayButton
             href={DOWNLOAD_URLS.googlePlay}
             target="_blank"
@@ -215,6 +215,7 @@ const Hero = memo(({ isDesktop }: { isDesktop: boolean }) => {
           >
             <GooglePlayImage src={googlePlayBadge} alt="Get it on Google Play" />
           </GooglePlayButton>
+          <HeroPlatformLabel>{platformAvailability}</HeroPlatformLabel>
         </MobileHeroContent>
       )}
 
@@ -222,7 +223,6 @@ const Hero = memo(({ isDesktop }: { isDesktop: boolean }) => {
       {!isDesktop && !isMobileAndroid && (
         <MobileHeroContent>
           <MobileHeroTitle>{l('page.home.hero.mobile_android_title')}</MobileHeroTitle>
-          <MobileHeroSubtitle>{l('page.home.hero.mobile_android_subtitle')}</MobileHeroSubtitle>
           <GooglePlayButton
             href={DOWNLOAD_URLS.appStore}
             target="_blank"
@@ -235,6 +235,7 @@ const Hero = memo(({ isDesktop }: { isDesktop: boolean }) => {
           >
             <GooglePlayImage src={assetUrl('/download-on-the-app-store.svg')} alt="Download on the App Store" />
           </GooglePlayButton>
+          <HeroPlatformLabel>{platformAvailability}</HeroPlatformLabel>
         </MobileHeroContent>
       )}
 
@@ -352,6 +353,7 @@ const Hero = memo(({ isDesktop }: { isDesktop: boolean }) => {
               </a>
             </HeroPlatformIcons>
           </HeroDownloadInfo>
+          <HeroPlatformLabel>{platformAvailability}</HeroPlatformLabel>
         </HeroContent>
       )}
 

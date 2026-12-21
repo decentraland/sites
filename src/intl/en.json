@@ -10,6 +10,7 @@
       "error": "Something went wrong. Please try again."
     },
     "download": {
+      "platform_availability": "Free on Windows, Mac, iOS, Android and the Epic Games Store. No VR headset needed.",
       "title": "Download Decentraland",
       "description": "Download Decentraland and come hang out",
       "download_onboarding_title": "Download Decentraland\nand Come Hang Out!",

@@ -20,6 +20,8 @@ import { useGetCommunitiesListQuery } from '../../features/discover'
 import { useFormatMessage } from '../../hooks/adapters/useFormatMessage'
 import { usePageViewTracking } from '../../hooks/usePageViewTracking'
 
+const PAGE_TITLE = 'Communities in Decentraland | Decentraland'
+
 function DiscoverCommunitiesPage() {
   const t = useFormatMessage()
 
@@ -52,7 +54,7 @@ function DiscoverCommunitiesPage() {
     return (
       <>
         <Helmet>
-          <title>{t('discover.communities.page_title')}</title>
+          <title>{PAGE_TITLE}</title>
         </Helmet>
         <CenteredBox>
           <CircularProgress />
@@ -64,7 +66,7 @@ function DiscoverCommunitiesPage() {
   return (
     <PageContent>
       <Helmet>
-        <title>{t('discover.communities.page_title')}</title>
+        <title>{PAGE_TITLE}</title>
       </Helmet>
       <HeaderRow>
         <PageTitle>{t('discover.communities.heading')}</PageTitle>
