@@ -181,8 +181,40 @@ function isRoad(place: DiscoverPlace): boolean {
   return titleMatches && noCategories
 }
 
+// Road scenes deployed by district and event teams. They ship a thumbnail and a contact, and some a
+// category, so only the title gives them away: the whole title is a road ("Roadway", "Road 1x1"), or
+// it ends in "Roads" or "- Road" ("Art Week Roads", "Gamer District - Road"). Any other title ending in
+// "Road" ("Long Road") counts only without categories, so a categorized scene like "The Chain Breaker
+// Road" stays, as do titles that merely mention a road ("Roadside ArtHaus").
+const ROAD_TITLE_PATTERNS = [/^road\s*(side|way)?s?(\s+\d+x\d+)?$/i, /\broads$/i, /\s-\s+road$/i]
+const UNCATEGORIZED_ROAD_TITLE = /\broad(\s+\d+)?$/i
+
+function isRoadScene(place: DiscoverPlace): boolean {
+  if (place.world) return false
+  const title = place.title?.trim() ?? ''
+  if (ROAD_TITLE_PATTERNS.some(pattern => pattern.test(title))) return true
+  return (place.categories?.length ?? 0) === 0 && UNCATEGORIZED_ROAD_TITLE.test(title)
+}
+
+// Road and street plots with nothing but floor tiles in them (checked against their deployed content).
+// The estates still carry the template description, so one that gets built and described is listed again.
+const EMPTY_STREET_TITLE = /^street(\d+|up(left|right))?$/i
+
+function isEmptyRoadPlot(place: DiscoverPlace): boolean {
+  if (place.world) return false
+  const title = place.title?.trim() ?? ''
+  if (/\broad estat/i.test(title)) return place.description?.trim().toLowerCase() === 'empty scene template'
+  return (place.categories?.length ?? 0) === 0 && EMPTY_STREET_TITLE.test(title)
+}
+
+// The EMG campus scenes published by Edutech, hidden at product's request. Both fields are required so
+// neither another creator's "EMG" title nor a different Edutech scene is caught.
+function isEmgScene(place: DiscoverPlace): boolean {
+  return !place.world && place.contact_name?.trim().toLowerCase() === 'edutech' && /\bEMG\b/i.test(place.title ?? '')
+}
+
 // Junk hidden from every social surface: "interactive-text" test deploys,
-// auto-generated roads, scenes literally titled "Empty", and anything whose
+// roads, empty road plots, the EMG campus scenes, scenes literally titled "Empty", and anything whose
 // cover is missing or still the template default (map tile / SDK7 template
 // art / empty-template art) — i.e. nothing worth exploring. The one
 // exception: live worlds keep their synthesized fallback card so real people
@@ -190,7 +222,7 @@ function isRoad(place: DiscoverPlace): boolean {
 function isHiddenPlace(place: DiscoverPlace): boolean {
   if (place.title?.toLowerCase().includes('interactive-text')) return true
   if ((place.title ?? '').trim().toLowerCase() === 'empty') return true
-  if (isRoad(place)) return true
+  if (isRoad(place) || isRoadScene(place) || isEmptyRoadPlot(place) || isEmgScene(place)) return true
   if (isMapPlaceholderImage(place.image) && !(place.world && (place.user_count ?? 0) > 0)) return true
   // No creator identity → junk, regardless of description or categories.
   // Identity = an owner address or a real contact name.
