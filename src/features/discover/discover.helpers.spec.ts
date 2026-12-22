@@ -243,6 +243,68 @@ describe('when isHiddenPlace is called', () => {
     })
   })
 
+  describe('and the place is a road scene with a real thumbnail and creator', () => {
+    it.each([
+      'road',
+      'Road',
+      'Roadway',
+      'Roadside',
+      'Road  Side',
+      'Road 1x1',
+      'Art Week Roads',
+      'Genesis Plaza - Roads',
+      'Gamer District - Road'
+    ])('should hide "%s"', title => {
+      expect(isHiddenPlace(makePlace({ title, image: REAL_IMAGE, categories: ['game'], contact_name: 'DistrictX' }))).toBe(true)
+    })
+
+    it.each(['Long Road', 'Southern Road 2'])('should hide "%s" when it has no categories', title => {
+      expect(isHiddenPlace(makePlace({ title, image: REAL_IMAGE, categories: [], contact_name: 'stateless' }))).toBe(true)
+    })
+
+    it('should NOT hide a categorized scene whose title ends in "Road"', () => {
+      expect(
+        isHiddenPlace(
+          makePlace({
+            title: 'MOMUS Park - The Chain Breaker Road',
+            image: REAL_IMAGE,
+            categories: ['crypto', 'art'],
+            contact_name: 'Polygonal Mind'
+          })
+        )
+      ).toBe(false)
+    })
+
+    it.each(['Roadside ArtHaus - Showcase', 'Flappy Roadster', 'Bone Road — Estate 83'])(
+      'should NOT hide "%s", which only mentions a road',
+      title => {
+        expect(isHiddenPlace(makePlace({ title, image: REAL_IMAGE, contact_name: 'Creator' }))).toBe(false)
+      }
+    )
+
+    it('should NOT hide a world with a road title', () => {
+      expect(
+        isHiddenPlace(
+          makePlace({ title: 'Roadway', image: REAL_IMAGE, world: true, world_name: 'roadway.dcl.eth', contact_name: 'Creator' })
+        )
+      ).toBe(false)
+    })
+  })
+
+  describe('and the place is an EMG scene', () => {
+    it.each(['SDK7 EMG Campus A-3', 'EMG Quiz Puzzle'])('should hide "%s" by Edutech', title => {
+      expect(isHiddenPlace(makePlace({ title, image: REAL_IMAGE, categories: ['education'], contact_name: 'Edutech' }))).toBe(true)
+    })
+
+    it('should NOT hide another Edutech scene', () => {
+      expect(isHiddenPlace(makePlace({ title: 'Science Museum', image: REAL_IMAGE, contact_name: 'Edutech' }))).toBe(false)
+    })
+
+    it('should NOT hide an EMG title from another creator', () => {
+      expect(isHiddenPlace(makePlace({ title: 'EMG Lounge', image: REAL_IMAGE, contact_name: 'Creator' }))).toBe(false)
+    })
+  })
+
   describe('and the place is an empty parcel (map tile, no category)', () => {
     it('should be hidden', () => {
       expect(isHiddenPlace(makePlace({ title: 'Empty', image: MAP_TILE, categories: [] }))).toBe(true)
