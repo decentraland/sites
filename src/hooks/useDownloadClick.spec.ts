@@ -359,6 +359,23 @@ describe('when tracking a download click', () => {
     })
   })
 
+  describe('and the caller adds extra fields', () => {
+    it.each([
+      ['warm', true],
+      ['cold', false]
+    ])('should send them on a %s click without overriding the element attributes', (_name, isInitialized) => {
+      mockIsInitialized = isInitialized
+      const { result } = renderHook(() => useDownloadClick())
+
+      act(() => {
+        result.current(buildClickEvent({ 'data-place': 'download-modal' }), { source_place: 'jump-in-modal', place: 'ignored' })
+      })
+
+      const transport = isInitialized ? mockTrack : (postSegmentEvent as jest.Mock)
+      expect(transport.mock.calls[0][1]).toMatchObject({ place: 'download-modal', source_place: 'jump-in-modal' })
+    })
+  })
+
   describe('and the caller opts out of click correlation', () => {
     afterEach(() => {
       sessionStorage.removeItem('downloadFunnel:lastClick')
