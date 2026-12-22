@@ -291,6 +291,32 @@ describe('when isHiddenPlace is called', () => {
     })
   })
 
+  describe('and the place is an empty road plot', () => {
+    it.each(['University Road Estate', 'District X Road Estat'])('should hide "%s" while it has the template description', title => {
+      expect(
+        isHiddenPlace(
+          makePlace({ title, image: REAL_IMAGE, categories: ['business'], description: 'Empty Scene Template', contact_name: 'KalebK' })
+        )
+      ).toBe(true)
+    })
+
+    it('should NOT hide a road estate with its own description', () => {
+      expect(
+        isHiddenPlace(
+          makePlace({ title: 'University Road Estate', image: REAL_IMAGE, description: 'A rooftop bar', contact_name: 'KalebK' })
+        )
+      ).toBe(false)
+    })
+
+    it.each(['street', 'street2', 'streetupleft', 'streetupright'])('should hide "%s"', title => {
+      expect(isHiddenPlace(makePlace({ title, image: REAL_IMAGE, categories: [], contact_name: 'OLIGAR' }))).toBe(true)
+    })
+
+    it.each(['StreetArt Lobby', 'bitbeast street', 'Streetsky'])('should NOT hide "%s"', title => {
+      expect(isHiddenPlace(makePlace({ title, image: REAL_IMAGE, categories: [], contact_name: 'Creator' }))).toBe(false)
+    })
+  })
+
   describe('and the place is an EMG scene', () => {
     it.each(['SDK7 EMG Campus A-3', 'EMG Quiz Puzzle'])('should hide "%s" by Edutech', title => {
       expect(isHiddenPlace(makePlace({ title, image: REAL_IMAGE, categories: ['education'], contact_name: 'Edutech' }))).toBe(true)
