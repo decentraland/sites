@@ -195,6 +195,7 @@ describe('DiscoverHomePage', () => {
   let liveFeed: QueryState<{ ok: boolean; total: number; data: DiscoverPlace[] }>
   let myDestinations: QueryState<{ ok: boolean; total: number; data: DiscoverPlace[] }>
   let favorites: QueryState<{ ok: boolean; total: number; data: DiscoverPlace[] }>
+  let featuredDestinations: { currentData?: { data: DiscoverPlace[] }; isLoading: boolean }
 
   beforeEach(() => {
     browseDestinations = {
@@ -226,6 +227,7 @@ describe('DiscoverHomePage', () => {
     }
     myDestinations = { data: { ok: true, total: 0, data: [] }, isLoading: false }
     favorites = { data: undefined, isLoading: false }
+    featuredDestinations = { currentData: { data: [] }, isLoading: false }
 
     mockDestinationsQuery.mockImplementation((args: unknown) => {
       if (args === skipToken) return { data: undefined, isLoading: false }
@@ -234,6 +236,7 @@ describe('DiscoverHomePage', () => {
       // The rail and the grid are different cache entries (different `limit`); keying the stub the
       // same way is what lets a test notice the rail reading the wrong one.
       if (a.limit === 40) return liveFeed
+      if (a.limit === 100) return featuredDestinations
       return browseDestinations
     })
     mockFavoritesQuery.mockImplementation((args: unknown) => (args === skipToken ? { data: undefined, isLoading: false } : favorites))
@@ -329,15 +332,6 @@ describe('DiscoverHomePage', () => {
       // The mocked `t` echoes the key, so any leftover rail copy would surface under these prefixes.
       expect(screen.queryByText(/^discover\.(explore\.section|featured)\./)).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /^discover\.(explore\.section|featured)\./ })).not.toBeInTheDocument()
-    })
-
-    it('should issue no highlighted-only request on the default view', () => {
-      render(<DiscoverHomePage />)
-
-      const highlightedRequests = mockDestinationsQuery.mock.calls
-        .map(call => call[0])
-        .filter(a => a !== skipToken && (a as { only_highlighted?: boolean }).only_highlighted)
-      expect(highlightedRequests).toEqual([])
     })
 
     it('should still take Live Now cards out of the grid when repetition is off', () => {
@@ -564,6 +558,57 @@ describe('DiscoverHomePage', () => {
     })
   })
 
+  describe('when there are featured places', () => {
+    const gridTitles = () => screen.getAllByTestId('place-card').map(card => card.textContent)
+
+    beforeEach(() => {
+      browseDestinations = {
+        data: {
+          ok: true,
+          total: 4,
+          data: [
+            createPlace({ id: 'crowd', title: 'Crowded', user_count: 3 }),
+            createPlace({ id: 'pair', title: 'Two People', user_count: 2 }),
+            createPlace({ id: 'f-solo', title: 'Featured Solo', highlighted: true, user_count: 1 }),
+            createPlace({ id: 'empty', title: 'Nobody', user_count: 0 })
+          ]
+        },
+        isLoading: false
+      }
+      featuredDestinations = {
+        currentData: {
+          data: [
+            createPlace({ id: 'f-solo', title: 'Featured Solo', highlighted: true, user_count: 1 }),
+            createPlace({ id: 'f-far', title: 'Featured Far Down', highlighted: true, user_count: 0 })
+          ]
+        },
+        isLoading: false
+      }
+    })
+
+    it('should only list places with three or more people above the featured ones', () => {
+      render(<DiscoverHomePage />)
+
+      expect(gridTitles()).toEqual(['Crowded', 'Featured Solo', 'Featured Far Down', 'Two People', 'Nobody'])
+    })
+
+    it('should ask for the featured places under the same filters as the grid', () => {
+      render(<DiscoverHomePage />)
+
+      expect(mockDestinationsQuery).toHaveBeenCalledWith(
+        expect.objectContaining({ only_highlighted: true, limit: 100, offset: 0, order_by: 'most_active' })
+      )
+    })
+
+    it("should keep the feed's order while the featured places are unavailable", () => {
+      featuredDestinations = { currentData: undefined, isLoading: false }
+
+      render(<DiscoverHomePage />)
+
+      expect(gridTitles()).toEqual(['Crowded', 'Two People', 'Featured Solo', 'Nobody'])
+    })
+  })
+
   describe('when the Featured category is used', () => {
     const FEATURED_LABEL = 'discover.explore.category.featured'
     const hiddenButCurated = () =>
@@ -578,7 +623,7 @@ describe('DiscoverHomePage', () => {
     const lastBrowseArgs = () =>
       mockDestinationsQuery.mock.calls
         .map(call => call[0] as Record<string, unknown>)
-        .filter(a => a && a !== (skipToken as unknown) && 'offset' in a)
+        .filter(a => a && a !== (skipToken as unknown) && a.limit === 48)
         .pop()
 
     const selectCategory = (value: string) =>
