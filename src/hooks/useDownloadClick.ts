@@ -36,7 +36,9 @@ function useDownloadClick(options: UseDownloadClickOptions = {}) {
   isInitializedRef.current = isInitialized
 
   return useCallback(
-    (event: React.MouseEvent<HTMLElement>) => {
+    // `extra` adds fields the element cannot carry as `data-*` attributes (snake_case or
+    // non-string values). The element's own attributes still win on a key collision.
+    (event: React.MouseEvent<HTMLElement>, extra?: Record<string, unknown>) => {
       // Feeds the download_page_exit diagnostic: /download resets this flag on
       // mount and reads it when the page becomes hidden.
       markDownloadCtaClicked()
@@ -49,7 +51,7 @@ function useDownloadClick(options: UseDownloadClickOptions = {}) {
       const correlation = recordCorrelation ? recordDownloadClickCorrelation() : {}
       // Spread into a fresh object so the typed correlation interface satisfies
       // buildClickPayload's Record<string, unknown> `extra` parameter.
-      const payload = buildClickPayload(event.currentTarget, { ...correlation })
+      const payload = buildClickPayload(event.currentTarget, { ...extra, ...correlation })
 
       if (isInitializedRef.current) {
         deferredTrack(SegmentEvent.CLICK, payload)

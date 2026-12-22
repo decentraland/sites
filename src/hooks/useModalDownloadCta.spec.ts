@@ -5,7 +5,12 @@ import { OperativeSystem } from '../types/download.types'
 import { useModalDownloadCta } from './useModalDownloadCta'
 
 const mockTrackDownloadClick = jest.fn()
-jest.mock('./useDownloadClick', () => ({ useDownloadClick: () => mockTrackDownloadClick }))
+const mockTrackEpicClick = jest.fn()
+// The Epic handler is the one that opts out of the click_id correlation.
+jest.mock('./useDownloadClick', () => ({
+  useDownloadClick: (options?: { recordCorrelation?: boolean }) =>
+    options?.recordCorrelation === false ? mockTrackEpicClick : mockTrackDownloadClick
+}))
 jest.mock('../modules/downloadConstants', () => ({ detectDesktopInstallerOs: jest.fn() }))
 jest.mock('../modules/url', () => ({ buildModalDownloadUrl: jest.fn() }))
 
@@ -67,9 +72,19 @@ describe('useModalDownloadCta', () => {
         downloadTarget: 'desktop_installer',
         os: 'Windows'
       })
-      expect(mockTrackDownloadClick).toHaveBeenCalledWith(event)
+      expect(mockTrackDownloadClick).toHaveBeenCalledWith(event, undefined)
       expect(event.preventDefault).toHaveBeenCalled()
       expect(assignSpy).toHaveBeenCalledWith(DIRECT_URL)
+    })
+
+    it('should pass what raised the modal to the tracked click', () => {
+      const source = { source_place: 'jump-in-modal', world_name: 'alice.dcl.eth' }
+      const { result } = renderHook(() => useModalDownloadCta('/download', {}, source))
+      const event = clickOn(document.createElement('a'))
+
+      result.current.onDownloadClick?.(event)
+
+      expect(mockTrackDownloadClick).toHaveBeenCalledWith(event, source)
     })
 
     describe.each([
@@ -85,7 +100,7 @@ describe('useModalDownloadCta', () => {
 
         result.current.onDownloadClick?.(event)
 
-        expect(mockTrackDownloadClick).toHaveBeenCalledWith(event)
+        expect(mockTrackDownloadClick).toHaveBeenCalledWith(event, undefined)
         expect(event.preventDefault).not.toHaveBeenCalled()
         expect(assignSpy).not.toHaveBeenCalled()
       })
@@ -110,6 +125,38 @@ describe('useModalDownloadCta', () => {
 
       expect(mockTrackDownloadClick).not.toHaveBeenCalled()
       expect(assignSpy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe.each([
+    ['has', OperativeSystem.WINDOWS],
+    ['does not have', null]
+  ])('when the Epic button is clicked and the browser %s a desktop installer', (_name, installerOs) => {
+    beforeEach(() => {
+      mockedDetectInstallerOs.mockReturnValue(installerOs)
+    })
+
+    it('should track an Epic click with its source and leave the navigation to the link', () => {
+      const source = { source_place: 'jump-in-modal' }
+      const { result } = renderHook(() => useModalDownloadCta('/download', {}, source))
+      const button = document.createElement('a')
+      const event = clickOn(button)
+
+      result.current.onEpicClick(event)
+
+      expect(button.dataset).toMatchObject({ event: 'Download', place: 'download-modal', downloadTarget: 'epic' })
+      expect(mockTrackEpicClick).toHaveBeenCalledWith(event, source)
+      expect(mockTrackDownloadClick).not.toHaveBeenCalled()
+      expect(event.preventDefault).not.toHaveBeenCalled()
+      expect(assignSpy).not.toHaveBeenCalled()
+    })
+
+    it('should do nothing when called without a click event', () => {
+      const { result } = renderHook(() => useModalDownloadCta('/download', {}))
+
+      result.current.onEpicClick()
+
+      expect(mockTrackEpicClick).not.toHaveBeenCalled()
     })
   })
 
