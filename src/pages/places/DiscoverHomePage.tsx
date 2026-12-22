@@ -25,6 +25,7 @@ import {
   categoryQueryArgs,
   isHiddenFeaturedPlace,
   isHiddenPlace,
+  orderByCrowdThenFeatured,
   parseCategoryParam,
   placePlayers,
   useGetDiscoverDestinationsQuery,
@@ -76,8 +77,8 @@ import {
 //   1. LIVE NOW      — glowing rounded rail with the 4 busiest scenes.
 //   2. TOOLBAR       — Explore all / Favourites / My places tabs + search +
 //                      the category dropdown (All, Featured, then the categories).
-//   3. EXPLORE ALL   — the main grid: the /destinations feed as-is, deduped
-//                      against the Live Now rail above.
+//   3. EXPLORE ALL   — the main grid: the /destinations feed with the featured places
+//                      above any with fewer than 3 people, deduped against Live Now.
 // Searching collapses Live Now to the grid; a category leaves it in place. Favourites is a signed
 // places-api read; My places lists the signed-in wallet's own places + worlds.
 //
@@ -100,6 +101,9 @@ const LIVE_NOW_LIMIT = 4
 // row first (22 today), so this must comfortably exceed that count or the busiest non-featured
 // scene could fall off the end.
 const LIVE_FEED_LIMIT = 40
+
+// The whole curated set in one page (the endpoint's cap), so the grid can place it above the feed.
+const FEATURED_LIMIT = 100
 
 // `?tab=favourites` / `?tab=my`, the param the signed-out prompts round-trip
 // through SSO. Anything else opens the default tab.
@@ -253,6 +257,17 @@ function DiscoverHomePage() {
     onLoadMore: loadMoreBrowse
   })
 
+  // The featured places under the same search and category, so they can be listed right below the
+  // crowded ones wherever the feed pages them. `currentData` so a filter change never mixes in the
+  // previous filter's rows. If this request fails the grid keeps the feed's order.
+  const featuredQuery = useGetDiscoverDestinationsQuery({
+    ...browseArgs,
+    limit: FEATURED_LIMIT,
+    offset: 0,
+    only_highlighted: true
+  })
+  const featuredDestinations = featuredQuery.currentData?.data
+
   // ── FAVOURITES / MY PLACES queries (signed-in tabs) ───────────────────
   const favoritesQuery = useGetDiscoverFavoritesQuery(section === 'favourites' && hasValidIdentity && address ? { address } : skipToken)
   const myQuery = useGetDiscoverDestinationsQuery(section === 'my' && address ? { owner: address } : skipToken)
@@ -348,8 +363,8 @@ function DiscoverHomePage() {
     [liveRailRef]
   )
 
-  // Explore All IS the /destinations feed: one page in the API's order, junk filtered. Rows keep
-  // the feed's real-time `user_count` (with_realms_detail).
+  // Explore All is the /destinations feed, junk filtered, reordered so that only places with a crowd
+  // sit above the featured ones. Rows keep the feed's real-time `user_count` (with_realms_detail).
   //
   // Whatever Live Now rendered is subtracted unless the repeat flag is on. Under a category nothing is
   // subtracted, so the grid is the complete filtered result.
@@ -360,8 +375,8 @@ function DiscoverHomePage() {
   const visibleBrowse = useMemo(() => {
     // Curation overrides the junk heuristic under Featured, as places-api does server-side.
     const isHidden = activeCategory === FEATURED_CATEGORY ? isHiddenFeaturedPlace : isHiddenPlace
-    return browseDestinations.filter(p => !isHidden(p))
-  }, [browseDestinations, activeCategory])
+    return orderByCrowdThenFeatured(browseDestinations, featuredDestinations ?? []).filter(p => !isHidden(p))
+  }, [browseDestinations, featuredDestinations, activeCategory])
   const exploreCards = useMemo<DiscoverPlace[]>(() => {
     // Under a category the grid is the whole filtered result, so Live Now never takes rows out of it.
     if (repeatAcrossSections || activeCategory !== 'all') return visibleBrowse
@@ -372,7 +387,7 @@ function DiscoverHomePage() {
   // Wait for everything on first paint so Live Now and the grid appear together. Polling / search
   // refetches use `isFetching`, not `isLoading`, so they don't re-trigger this gate.
   const isLoadingLiveFeed = showLiveRail && liveFeedQuery.isLoading
-  const isInitialLoading = isLoadingBrowse || isLoadingLiveFeed
+  const isInitialLoading = isLoadingBrowse || isLoadingLiveFeed || featuredQuery.isLoading
   // Judged before the Live Now dedupe: a first page fully held by Live Now is not an empty result.
   const isEmpty = !isInitialLoading && section === 'all' && visibleBrowse.length === 0
 
