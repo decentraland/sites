@@ -95,8 +95,8 @@ const renderHyperlink = (node: Block | Inline) => {
       return renderInstagramEmbed(uri)
     }
 
-    if (parsedUri && LINKEDIN_HOSTS.has(parsedUri.hostname)) {
-      return <LinkedInEmbed src={uri} title="Embedded Linkedin Post" loading="lazy" />
+    if (parsedUri && parsedUri.protocol === 'https:' && LINKEDIN_HOSTS.has(parsedUri.hostname)) {
+      return <LinkedInEmbed src={parsedUri.href} title="Embedded Linkedin Post" loading="lazy" />
     }
   }
 
