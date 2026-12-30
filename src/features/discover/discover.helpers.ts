@@ -112,6 +112,23 @@ function placePlayers(place: DiscoverPlace): number {
   return place.user_count ?? 0
 }
 
+// Fewest people a place needs to be listed above the featured ones in the Explore grid. One or two
+// is usually the creator testing a deploy.
+const FEATURED_OUTRANK_MIN_USERS = 3
+
+// Explore grid order: places with a crowd (busiest first, featured or not), then the featured ones,
+// then everything else. The last two groups keep the order places-api returned them in. `featured` is
+// passed separately because the paginated feed sorts by head count, so an empty featured place can sit
+// pages away. A row present in both lists is taken from `feed`, and listed once.
+function orderByCrowdThenFeatured(feed: DiscoverPlace[], featured: DiscoverPlace[]): DiscoverPlace[] {
+  const feedById = new Map(feed.map(p => [p.id, p]))
+  const featuredRows = featured.map(p => feedById.get(p.id) ?? p)
+  const rows = new Map([...featuredRows, ...feed].map(p => [p.id, p]))
+  const hasCrowd = (p: DiscoverPlace) => placePlayers(p) >= FEATURED_OUTRANK_MIN_USERS
+  const crowd = [...rows.values()].filter(hasCrowd).sort((a, b) => placePlayers(b) - placePlayers(a))
+  return [...new Set([...crowd, ...featuredRows, ...feed.map(p => rows.get(p.id) ?? p)])]
+}
+
 // Human label for the card's location pill: the world name for worlds, the
 // base parcel (or first parcel) for Genesis City places.
 function placeCoordsLabel(place: DiscoverPlace): string | undefined {
@@ -238,6 +255,7 @@ export {
   isHiddenFeaturedPlace,
   isHiddenPlace,
   isMapPlaceholderImage,
+  orderByCrowdThenFeatured,
   parsePositionParam,
   placeCoordsLabel,
   placeCoverImage,

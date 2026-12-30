@@ -19,6 +19,7 @@ export {
   isHiddenFeaturedPlace,
   isHiddenPlace,
   isJunkContactName,
+  orderByCrowdThenFeatured,
   parsePositionParam,
   placeCoordsLabel,
   placeCoverImage,
