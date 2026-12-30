@@ -1,41 +1,20 @@
+import { readFileSync } from 'fs'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { withMockFetch } from '../src/__test-utils__/withMockFetch'
 import handler from './seo'
 
-// Mock the dist/index.html the SEO worker reads at module load. Lets `npm test` run in CI
-// without `npm run build`. The fixture mirrors index.html with placeholders for every meta
-// tag the worker substitutes, so the assertions below exercise real substitution.
-// jest.mock() is hoisted by babel-jest above all imports, so the seo module sees the mocked fs.
+// Use the real shell as the dist/index.html fixture so formatting changes in index.html
+// exercise the same metadata replacements as previews, without requiring a build.
 jest.mock('fs', () => {
   const actual = jest.requireActual('fs')
-  const FIXTURE_INDEX_HTML = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <title>Decentraland</title>
-  <meta name="description" content="Decentraland is where you hang out online." />
-  <meta property="og:title" content="Decentraland — Come Hang Out">
-  <meta property="og:description" content="Decentraland is where you hang out online.">
-  <meta property="og:image" content="https://marketing-files.decentraland.org/uploads/1778186218133_decentraland-background.webp">
-  <meta property="og:site_name" content="Decentraland">
-  <meta name="twitter:title" content="Decentraland — Come Hang Out">
-  <meta name="twitter:description" content="Decentraland is where you hang out online.">
-  <meta name="twitter:image" content="https://marketing-files.decentraland.org/uploads/1778186218133_decentraland-background.webp">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:site" content="@decentraland">
-  <meta name="twitter:creator" content="@decentraland">
-  <link rel="canonical" href="https://decentraland.org/">
-  <meta property="og:url" content="https://decentraland.org/">
-  <meta property="og:type" content="website">
-</head>
-<body><div id="root"></div></body>
-</html>`
+  const shellHTML = actual.readFileSync(`${process.cwd()}/index.html`, 'utf-8')
   return {
     ...actual,
     readFileSync: jest.fn((p: unknown, opts?: unknown) => {
       if (typeof p === 'string' && p.includes('dist/index.html')) {
         const flag = (globalThis as Record<string, unknown>).__seoReadFileSyncShouldFail
         if (flag === true) throw new Error('missing dist/index.html')
-        return FIXTURE_INDEX_HTML
+        return shellHTML
       }
       return actual.readFileSync(p, opts)
     })
@@ -217,6 +196,16 @@ describe('seo handler', () => {
     await handler(req, res as unknown as VercelResponse)
     return { status: res.statusCode, headers: res.headers, body: res.body }
   }
+
+  it('should preserve the homepage description in all three shell tags', () => {
+    const shell = new DOMParser().parseFromString(readFileSync(`${process.cwd()}/index.html`, 'utf-8'), 'text/html')
+    const description =
+      'Decentraland is a free social gaming platform for adults. Play games and hang out with people online on Windows, Mac, iOS, Android or the Epic Games Store.'
+
+    for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
+      expect(shell.querySelector(selector)?.getAttribute('content')).toBe(description)
+    }
+  })
 
   it('serves event metadata for /events?id=<uuid>', async () => {
     const { status, headers, body } = await run({ path: '/events', id: '11974ff3-675c-46fd-802a-618d4b40e3be' })
@@ -401,6 +390,9 @@ describe('seo handler', () => {
       async () => {
         const { body } = await run({ path: '/blog/announcements/announcing-x' })
         expect(body).toContain('<title>Announcing X | Decentraland</title>')
+        expect(body).toContain('<meta name="description" content="Big news">')
+        expect(body).toContain('<meta property="og:description" content="Big news">')
+        expect(body).toContain('<meta name="twitter:description" content="Big news">')
         expect(body).toMatch(/<meta property="og:image" content="https:\/\/cdn\.test\/poster\.png">/)
         expect(body).toMatch(/<meta property="article:author" content="Jane Doe">/)
         expect(body).toMatch(/<meta property="article:published_time" content="2026-01-01T00:00:00Z">/)

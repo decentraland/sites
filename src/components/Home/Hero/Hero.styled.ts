@@ -329,6 +329,5 @@ export {
   ComingSoonText,
   GooglePlayButton,
   GooglePlayImage,
-  MobileSubtitle as MobileHeroSubtitle,
   SendLinkButton
 } from '../shared/MobileCTA.styled'

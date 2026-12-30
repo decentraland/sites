@@ -4,6 +4,7 @@
   },
   "page": {
     "download": {
+      "platform_availability": "Windows、Mac、iOS、Android、Epic Games Storeで無料で遊べます。VRヘッドセットは不要です。",
       "title": "Decentralandをダウンロード",
       "description": "Decentralandをダウンロードして一緒に遊ぼう",
       "download_onboarding_title": "Decentralandをダウンロード\n一緒に遊ぼう！",

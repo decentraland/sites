@@ -1,5 +1,6 @@
-import { Suspense, memo, useEffect } from 'react'
+import { Suspense, memo } from 'react'
 import { Layout } from '../../components/Layout'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { lazyWithRetry } from '../../utils/lazyWithRetry'
 import { LandingFallback } from './CreatorFundPage.styled'
 
@@ -14,13 +15,7 @@ const CreatorFundLanding = lazyWithRetry(() =>
 // The Creator Fund program page, in every environment. Its own Creator Fund navbar replaces the
 // site one; the site footer comes from <Layout />.
 const CreatorFundPage = memo(() => {
-  useEffect(() => {
-    const previous = document.title
-    document.title = CREATOR_FUND_TITLE
-    return () => {
-      document.title = previous
-    }
-  }, [])
+  useDocumentTitle(CREATOR_FUND_TITLE)
 
   return (
     <Layout withNavbar={false}>

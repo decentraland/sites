@@ -12,6 +12,8 @@ import { fileURLToPath } from 'url'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const distPath = resolve(__dirname, '..', 'dist', 'index.html')
 const readSource = relativePath => readFileSync(resolve(__dirname, '..', relativePath), 'utf-8').trim()
+const english = JSON.parse(readSource('src/intl/en.json'))
+const platformAvailability = english.page.download.platform_availability.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 
 if (!existsSync(distPath)) {
   console.error(`❌ Hero shell prerender failed: ${distPath} not found. Was the build step successful?`)
@@ -120,12 +122,9 @@ const criticalCss = `
     color: white; -webkit-font-smoothing: antialiased;
   }
   #hero-shell .hero-title-desktop { display: none; }
-  #hero-shell .hero-subtitle {
-    margin: 0; font-family: Inter, sans-serif;
-    font-weight: 500; font-size: 20px; line-height: 28px;
-    letter-spacing: 0.1876px;
-    color: #fcfcfc; text-shadow: 0 2px 4px rgba(0,0,0,0.25);
-    -webkit-font-smoothing: antialiased;
+  #hero-shell .hero-platform-availability {
+    margin: 0; font-family: Inter, sans-serif; font-size: 16px;
+    line-height: 1.5; color: #ECEBED;
   }
   /* Mobile: download button (empty shell, React fills with App Store or Google Play) */
   #hero-shell .hero-mobile-download {
@@ -210,10 +209,8 @@ const criticalCss = `
       box-sizing: border-box; text-size-adjust: 100%;
       margin-bottom: 36px;
     }
-    #hero-shell .hero-subtitle { display: none; }
     /* Hide mobile elements, show desktop CTA */
     #hero-shell .hero-mobile-download { display: none; }
-    #hero-shell .hero-subtitle { display: none; }
     #hero-shell .hero-title-mobile { display: none; }
     #hero-shell .hero-title-desktop { display: block; }
     #hero-shell .hero-cta-wrapper { display: flex; flex-direction: column; align-items: center; gap: 24px; }
@@ -236,7 +233,6 @@ const heroHtml = `<div id="hero-shell-nav">
   <div class="hero-content">
     <h1 class="hero-title hero-title-mobile">Hang Out From Anywhere</h1>
     <h1 class="hero-title hero-title-desktop">Close the Feed. Come Hang Out.</h1>
-    <p class="hero-subtitle">Decentraland now on mobile.</p>
     <div class="hero-mobile-download"><div class="hero-mobile-download-btn"></div></div>
     <div class="hero-cta-wrapper">
       <div class="hero-buttons-row">
@@ -253,6 +249,7 @@ const heroHtml = `<div id="hero-shell-nav">
         <a href="#"><img src="./google_play_icon.svg" alt="Android" /></a>
       </div>
     </div>
+    <p class="hero-platform-availability">${platformAvailability}</p>
   </div>
 </div>
 <script>

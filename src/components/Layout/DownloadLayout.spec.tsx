@@ -121,6 +121,17 @@ describe('DownloadLayout', () => {
     expect(mockUseDownloadPageExit).toHaveBeenCalled()
   })
 
+  describe.each([true, false])('when the desktop layout is %s', isDesktop => {
+    beforeEach(() => {
+      mockUseDesktopMediaQuery.mockReturnValue(isDesktop)
+    })
+
+    it('should render the platform availability text', () => {
+      render(<DownloadLayout title={TITLE} />)
+      expect(screen.getByText('page.download.platform_availability')).toBeInTheDocument()
+    })
+  })
+
   describe('when the user is not signed in', () => {
     beforeEach(() => {
       setWallet(null)

@@ -46,6 +46,8 @@ import {
   SignInButton
 } from './DownloadLayout.styled'
 
+const HEADING_VARIANT_MAPPING = { h2: 'h1' }
+
 const DownloadLayout = memo((props: DownloadLayoutProps) => {
   const { title } = props
 
@@ -197,13 +199,20 @@ const DownloadLayout = memo((props: DownloadLayoutProps) => {
                     </Typography>
                   </PreTitleContainer>
                 )}
-                <DownloadTitle variant="h2">{title}</DownloadTitle>
+                <DownloadTitle variant="h2" variantMapping={HEADING_VARIANT_MAPPING}>
+                  {title}
+                </DownloadTitle>
                 <DownloadOptions />
+                <Typography variant="body2">{l('page.download.platform_availability')}</Typography>
               </DownloadOptionsContainer>
             </>
           )}
 
-          {!isDesktop && <MobileTitle variant="h2">{title}</MobileTitle>}
+          {!isDesktop && (
+            <MobileTitle variant="h2" variantMapping={HEADING_VARIANT_MAPPING}>
+              {title}
+            </MobileTitle>
+          )}
 
           {isSignedIn && (
             <DownloadImageContainer>
@@ -265,6 +274,9 @@ const DownloadLayout = memo((props: DownloadLayoutProps) => {
                 <GooglePlayImage src={assetUrl('/download-on-the-app-store.svg')} alt="Download on the App Store" />
               </GooglePlayButton>
             )}
+            <Typography variant="body2" align="center">
+              {l('page.download.platform_availability')}
+            </Typography>
           </ShareContainer>
         )}
         <Modal open={openModal} size="tiny">
