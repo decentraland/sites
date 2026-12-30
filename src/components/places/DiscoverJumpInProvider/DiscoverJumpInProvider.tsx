@@ -32,18 +32,24 @@ function DiscoverJumpInProvider({ children }: { children: ReactNode }) {
   // Deep-link of the place the user tried to launch — carried into the download
   // URL so the client opens at that scene on first run after installing.
   const [pendingDeepLink, setPendingDeepLink] = useState<{ position?: string; realm?: string }>({})
+  // Which Jump In raised the modal and for which place, reported on the modal's own clicks.
+  const [modalSource, setModalSource] = useState<Record<string, unknown>>()
 
   const jumpIn = useCallback(
     async (place: DiscoverPlace, surface: string) => {
-      track(SegmentEvent.DISCOVER_JUMP_IN, { ...discoverPlacePayload(place), place: surface })
+      const placePayload = discoverPlacePayload(place)
+      track(SegmentEvent.DISCOVER_JUMP_IN, { ...placePayload, place: surface })
 
       const options = discoverDeepLinkOptions(place)
       const outcome = await launch(options)
       // Couldn't launch → prompt the download (mobile already resolved its own
       // store fallback, a successful launch needs nothing more).
       if (shouldPromptDownload(outcome)) {
-        if (isClientNotInstalled(outcome)) track(SegmentEvent.CLICK, { event: SegmentEvent.CLIENT_NOT_INSTALLED, os: osName, arch })
+        if (isClientNotInstalled(outcome)) {
+          track(SegmentEvent.CLICK, { ...placePayload, event: SegmentEvent.CLIENT_NOT_INSTALLED, place: surface, os: osName, arch })
+        }
         setPendingDeepLink(options)
+        setModalSource({ ...placePayload, source_place: surface })
         setModalOpen(true)
       }
     },
@@ -56,7 +62,7 @@ function DiscoverJumpInProvider({ children }: { children: ReactNode }) {
   // to the place the user last tried to launch. Gated on `isModalOpen` so the
   // total-downloads fetch never fires for the many visitors who never hit the
   // "install first" fallback.
-  const downloadModalProps = useDownloadModalProps(buildDeepLinkOptions(pendingDeepLink), isModalOpen)
+  const downloadModalProps = useDownloadModalProps(buildDeepLinkOptions(pendingDeepLink), isModalOpen, modalSource)
 
   return (
     <DiscoverJumpInContext.Provider value={value}>

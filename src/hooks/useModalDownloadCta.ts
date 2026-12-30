@@ -4,6 +4,13 @@ import { DownloadPlace, DownloadTarget, SegmentEvent } from '../modules/segment'
 import { buildModalDownloadUrl } from '../modules/url'
 import { useDownloadClick } from './useDownloadClick'
 
+/** Sets the attributes the click payload reads, because ui2's DownloadModal does not forward `data-*` props to its buttons. */
+function tagModalButton(button: HTMLElement, target: DownloadTarget): void {
+  button.dataset.event = SegmentEvent.DOWNLOAD
+  button.dataset.place = DownloadPlace.DOWNLOAD_MODAL
+  button.dataset.downloadTarget = target
+}
+
 /**
  * Primary CTA of the "install first" DownloadModal. With a desktop installer for
  * this browser it starts the download directly: the click is tracked like any
@@ -12,9 +19,16 @@ import { useDownloadClick } from './useDownloadClick'
  * `noopener` and a noopener tab starts with an empty sessionStorage, which would
  * drop the click_id `/download_success` joins on. Without an installer the CTA
  * keeps opening `fallbackBase` (the `/download` chooser, which tracks its own click).
+ *
+ * The Epic button only needs its click counted: it opens the store in a new tab and never
+ * reaches `/download_success`, so it records no click_id correlation.
+ *
+ * `source` says what raised the modal (the CTA and the place it was for). `place` cannot: it is
+ * always `download-modal` here.
  */
-function useModalDownloadCta(fallbackBase: string, params: Record<string, string | undefined | null>) {
+function useModalDownloadCta(fallbackBase: string, params: Record<string, string | undefined | null>, source?: Record<string, unknown>) {
   const trackDownloadClick = useDownloadClick()
+  const trackEpicClick = useDownloadClick({ recordCorrelation: false })
   const installerOs = detectDesktopInstallerOs()
   const downloadUrl = buildModalDownloadUrl(installerOs, fallbackBase, params)
 
@@ -23,14 +37,9 @@ function useModalDownloadCta(fallbackBase: string, params: Record<string, string
     // straight to the button's onClick, so the click event is always passed.
     (event?: React.MouseEvent<HTMLElement>) => {
       if (!installerOs || !event || event.defaultPrevented) return
-      // ui2's DownloadModal does not forward data-* props to its button, so the
-      // attributes the click payload reads are set on it here.
-      const button = event.currentTarget
-      button.dataset.event = SegmentEvent.DOWNLOAD
-      button.dataset.place = DownloadPlace.DOWNLOAD_MODAL
-      button.dataset.downloadTarget = DownloadTarget.DESKTOP_INSTALLER
-      button.dataset.os = installerOs
-      trackDownloadClick(event)
+      tagModalButton(event.currentTarget, DownloadTarget.DESKTOP_INSTALLER)
+      event.currentTarget.dataset.os = installerOs
+      trackDownloadClick(event, source)
       // New-tab, new-window and download-link (Alt) clicks stay with the browser instead of
       // replacing the current page. They are still counted as a Click, but the tab they open
       // is noopener and starts without the click_id, so its download_* events do not join it.
@@ -39,10 +48,20 @@ function useModalDownloadCta(fallbackBase: string, params: Record<string, string
       event.preventDefault()
       window.location.assign(downloadUrl)
     },
-    [installerOs, downloadUrl, trackDownloadClick]
+    [installerOs, downloadUrl, trackDownloadClick, source]
   )
 
-  return { downloadUrl, onDownloadClick: installerOs ? handleDirectDownloadClick : undefined }
+  const onEpicClick = useCallback(
+    // Optional for the same reason as above.
+    (event?: React.MouseEvent<HTMLElement>) => {
+      if (!event) return
+      tagModalButton(event.currentTarget, DownloadTarget.EPIC)
+      trackEpicClick(event, source)
+    },
+    [trackEpicClick, source]
+  )
+
+  return { downloadUrl, onDownloadClick: installerOs ? handleDirectDownloadClick : undefined, onEpicClick }
 }
 
 export { useModalDownloadCta }

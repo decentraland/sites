@@ -11,7 +11,8 @@ import { launchMobileApp } from '../../../utils/mobileAppLaunch'
 import { DiscoverJumpInProvider, useDiscoverJumpIn } from './DiscoverJumpInProvider'
 
 const mockTrack = jest.fn()
-jest.mock('../../../hooks/useDownloadClick', () => ({ useDownloadClick: () => jest.fn() }))
+const mockDownloadClick = jest.fn()
+jest.mock('../../../hooks/useDownloadClick', () => ({ useDownloadClick: () => mockDownloadClick }))
 jest.mock('../../../hooks/useDeferredTrack', () => ({ useDeferredTrack: () => mockTrack }))
 jest.mock('../../../hooks/useTotalDownloads', () => ({ useTotalDownloads: () => '+400K' }))
 jest.mock('../../../hooks/useAnonUserId', () => ({ useAnonUserId: jest.fn() }))
@@ -21,11 +22,24 @@ jest.mock('@dcl/hooks', () => ({ useAdvancedUserAgentData: jest.fn() }))
 jest.mock('decentraland-ui2', () => ({
   launchDesktopApp: jest.fn(),
   // Minimal DownloadModal stand-in that surfaces the props the flow drives.
-  DownloadModal: ({ open, downloadUrl, onClose }: { open: boolean; downloadUrl: string; onClose: () => void }) =>
+  DownloadModal: ({
+    open,
+    downloadUrl,
+    onClose,
+    onEpicClick
+  }: {
+    open: boolean
+    downloadUrl: string
+    onClose: () => void
+    onEpicClick: () => void
+  }) =>
     open ? (
       <div data-testid="download-modal" data-download-url={downloadUrl}>
         <button type="button" onClick={onClose}>
           close-modal
+        </button>
+        <button type="button" onClick={onEpicClick}>
+          epic
         </button>
       </div>
     ) : null
@@ -202,7 +216,41 @@ describe('DiscoverJumpInProvider', () => {
         fireEvent.click(screen.getByText('jump'))
       })
 
-      expect(mockTrack).toHaveBeenCalledWith(SegmentEvent.CLICK, expect.objectContaining({ event: SegmentEvent.CLIENT_NOT_INSTALLED }))
+      expect(mockTrack).toHaveBeenCalledWith(
+        SegmentEvent.CLICK,
+        expect.objectContaining({ event: SegmentEvent.CLIENT_NOT_INSTALLED, place: 'place-card', place_id: 'p-1' })
+      )
+    })
+
+    it('should report the last Jump In that raised the modal on the modal clicks', async () => {
+      mockedLaunch.mockResolvedValue(false)
+      renderProvider(
+        <>
+          <JumpInProbe />
+          <JumpInProbe target={worldPlace} surface="jump-in-modal" />
+        </>
+      )
+      const [cardJump, worldJump] = screen.getAllByText('jump')
+
+      await act(async () => {
+        fireEvent.click(cardJump)
+      })
+      fireEvent.click(screen.getByText('epic'))
+      await act(async () => {
+        fireEvent.click(worldJump)
+      })
+      fireEvent.click(screen.getByText('epic'))
+
+      expect(mockDownloadClick).toHaveBeenNthCalledWith(
+        1,
+        expect.anything(),
+        expect.objectContaining({ source_place: 'place-card', place_id: 'p-1' })
+      )
+      expect(mockDownloadClick).toHaveBeenNthCalledWith(
+        2,
+        expect.anything(),
+        expect.objectContaining({ source_place: 'jump-in-modal', place_id: 'w-1', world_name: 'AliceWorld' })
+      )
     })
   })
 

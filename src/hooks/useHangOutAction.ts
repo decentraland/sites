@@ -61,11 +61,12 @@ function useHangOutAction() {
   // current origin) so the download stays on the zone origin; fall back to the
   // platform constant.
   const downloadBase = getEnv('DOWNLOAD_URL') ?? (os === 'apple' ? DOWNLOAD_URLS.apple : DOWNLOAD_URLS.windows)
-  const { downloadUrl, onDownloadClick } = useModalDownloadCta(downloadBase, downloadUrlParams)
+  const { downloadUrl, onDownloadClick, onEpicClick } = useModalDownloadCta(downloadBase, downloadUrlParams)
   const downloadModalProps: Omit<DownloadModalProps, 'open' | 'onClose'> = {
     os,
     downloadUrl,
     onDownloadClick,
+    onEpicClick,
     epicUrl: DOWNLOAD_URLS.epic,
     googlePlayUrl: DOWNLOAD_URLS.googlePlay,
     appStoreUrl: DOWNLOAD_URLS.appStore,

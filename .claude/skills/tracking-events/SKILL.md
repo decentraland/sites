@@ -194,6 +194,10 @@ This PR instruments the blind window between the upstream `Click` and `download_
 
 **`download_target` coverage:** `useTrackClick()` now mirrors `useDownloadClick()` by renaming `data-download-target` / `downloadTarget` into payload key `download_target`. Creator Hub CTAs use `DownloadTarget.CREATOR_HUB` on their existing `Click` events only; do not add a `creator_hub_download_*` event family. `DownloadTarget.EPIC` separates Epic Store exits from desktop installer activations. The proposed ComeHangOut `Click` -> `Download` change was deliberately not executed; changing existing funnel buckets is a data-team decision, not part of this tracking-only PR.
 
+**Install-first modal (`useModalDownloadCta`):** every `Click` from the DownloadModal has `place: 'download-modal'`, on the primary button (`download_target: 'desktop_installer'`) and on the Epic button (`download_target: 'epic'`, no `click_id`). When Places raised it, both also carry `source_place` (the Jump In surface: `jump-in-modal`, `scene-preview`, `place-card`...) plus the `discoverPlacePayload` fields, so a download can be traced to its CTA and scene. `download_started` does not repeat them, join it on `click_id`. The store badges and the other-OS icon in that modal are not tracked: ui2 exposes no click callback for them.
+
+**Ad pixels live in GTM, not in this repo.** Segment loads the GTM container as a device-mode destination, so GTM sees only what the SDK sends (`Click` made after boot, page views). Beacon events (`download_started`, `download_success`, clicks before boot) go straight to Segment and never reach GTM, so a GTM trigger must not depend on them.
+
 ## 6. The Creator Hub funnel — current state
 
 **Upstream `Click` + `download_started` + `download_success`, reusing the shared enum — NOT a separate `creator_hub_download_*` family.** Shipped by PR #619 (merged 2026-06-23, predates the 2026-07 tracking work in this doc).
