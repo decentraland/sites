@@ -19,6 +19,13 @@ import type {
 } from './cms.blog.types'
 import type { CMSEntry, CMSListResponse } from './cms.types'
 
+// A Contentful environment id is a single path segment: letters, digits, dot, dash, underscore,
+// never starting with a dot. Rejecting separators and leading dots stops a crafted `contentful_env`
+// (read from the preview link) from using `../` to redirect the request to another Contentful space.
+const CONTENTFUL_ENVIRONMENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+
+const isValidContentfulEnvironmentId = (env: string): boolean => CONTENTFUL_ENVIRONMENT_ID_PATTERN.test(env)
+
 // Helper to check if a post is already in the normalized store
 const getPostFromStore = (postId: string): BlogPost | undefined => {
   const state = store.getState()
@@ -459,7 +466,16 @@ const blogEndpoints = cmsClient.injectEndpoints({
     getBlogPostPreview: build.query<BlogPost, GetBlogPostPreviewParams>({
       queryFn: async ({ id, env, token, previewBaseUrl, spaceId }) => {
         try {
-          const previewUrl = `${previewBaseUrl}/spaces/${spaceId}/environments/${env}/entries?content_type=blog_post&fields.id=${id}&access_token=${token}`
+          if (!isValidContentfulEnvironmentId(env)) {
+            return { error: { status: 'CUSTOM_ERROR', error: 'Invalid preview environment' } as const }
+          }
+
+          const query = new URLSearchParams([
+            ['content_type', 'blog_post'],
+            ['fields.id', id],
+            ['access_token', token]
+          ])
+          const previewUrl = `${previewBaseUrl}/spaces/${spaceId}/environments/${env}/entries?${query}`
 
           const response = await fetch(previewUrl)
           if (!response.ok) {
@@ -508,6 +524,7 @@ const {
 
 export {
   blogEndpoints,
+  isValidContentfulEnvironmentId,
   useGetBlogAuthorBySlugQuery,
   useGetBlogAuthorQuery,
   useGetBlogAuthorsQuery,
